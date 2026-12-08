@@ -1,4 +1,4 @@
-TMS - Token Management System 1.3.1
+TMS - Token Management System 1.3.2
 
 Windows taskbar usage strips for Claude Code, Codex, and Gemini (Google Antigravity).
 
@@ -22,7 +22,7 @@ Claude reset URL: https://claude.ai/settings/usage
 Codex reset URL: https://chatgpt.com/settings/usage?tab=overview
 
 Known release limits
-- Version 1.3.1 public source release; not a provider-approved or Agensi-approved listing.
+- Version 1.3.2 public source release; not a provider-approved or Agensi-approved listing.
 - New-machine, reboot and provider-account end-to-end tests remain outstanding.
 - Provider permissions for the Claude credential-based monitor remain unresolved.
   Read SECURITY-AND-DATA.txt before a commercial launch.

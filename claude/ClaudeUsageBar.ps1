@@ -89,7 +89,7 @@ public class BarCredMan {
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$script:version = "1.3.1"
+$script:version = "1.3.2"
 $script:singleInstance = New-Object System.Threading.Mutex($false, "Local\ClaudeUsageBar")
 $script:owns = $false
 try { $script:owns = $script:singleInstance.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $script:owns = $true }
@@ -111,6 +111,7 @@ $script:refreshMarginMinutes = 2
 $script:autoRefresh = $true
 $script:offsetX = 12
 $script:displayMode = "full"
+$script:showReset = $true
 $script:dragging = $false
 $script:dragOrigin = 0
 $script:taskbar = [IntPtr]::Zero
@@ -168,6 +169,7 @@ function Save-Config {
         [ordered]@{
             offsetX              = $script:offsetX
             displayMode          = $script:displayMode
+            showReset            = $script:showReset
             refreshSeconds       = $script:refreshSeconds
             refreshMarginMinutes = $script:refreshMarginMinutes
             autoRefresh          = $script:autoRefresh
@@ -415,13 +417,15 @@ if ($null -ne $saved) {
     if ($null -ne $saved.refreshSeconds) { try { $script:refreshSeconds = [Math]::Max(60, [int]$saved.refreshSeconds) } catch {} }
     if ($null -ne $saved.refreshMarginMinutes) { try { $script:refreshMarginMinutes = [int]$saved.refreshMarginMinutes } catch {} }
     if ($null -ne $saved.autoRefresh) { $script:autoRefresh = [bool]$saved.autoRefresh }
-    if ($saved.displayMode -in @("full", "compact", "percentOnly", "percentAndReset")) {
+    if ($saved.displayMode -in @("full", "compact", "percentOnly")) {
         $script:displayMode = $saved.displayMode
-    } elseif ($saved.percentOnly -eq $true) {
+    } elseif ($saved.displayMode -eq "percentAndReset" -or $saved.percentOnly -eq $true) {
         $script:displayMode = "percentOnly"
     } elseif ($saved.compact -eq $true) {
         $script:displayMode = "compact"
     }
+    # Configs before 1.3.2 had no toggle: keep the time exactly where they showed it.
+    $script:showReset = if ($null -ne $saved.showReset) { [bool]$saved.showReset } else { $saved.displayMode -eq "percentAndReset" -or $script:displayMode -eq "full" }
     $script:cacheFivePercent = $saved.cacheFivePercent
     $script:cacheFiveReset = $saved.cacheFiveReset
     $script:cacheSevenPercent = $saved.cacheSevenPercent
@@ -549,7 +553,8 @@ $compactItem = New-Object System.Windows.Forms.ToolStripMenuItem("크기 절반�
 $menu.Items.Add($compactItem) | Out-Null
 $percentOnlyItem = New-Object System.Windows.Forms.ToolStripMenuItem("바 숨기고 %만 표시")
 $menu.Items.Add($percentOnlyItem) | Out-Null
-$percentAndResetItem = $menu.Items.Add("초기화 시각과 %만 표시")
+$resetTimeItem = New-Object System.Windows.Forms.ToolStripMenuItem("초기화 시간 표시")
+$menu.Items.Add($resetTimeItem) | Out-Null
 $menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator)) | Out-Null
 $exitItem = $menu.Items.Add("Exit")
 $form.ContextMenuStrip = $menu
@@ -617,33 +622,29 @@ function Show-Cached {
 }
 
 function Set-BarLayout {
-    $width = $BarWidth
+    # Size mode sets the gauge; the reset column, when shown, follows the
+    # percentage and the box grows by exactly its width.
     $gaugeW = $GaugeW
     $percentX = $PercentX
-    $layoutResetX = $ResetX
-    if ($script:displayMode -eq "percentAndReset") {
+    if ($script:displayMode -eq "percentOnly") {
         $percentX = $GaugeX
-        $layoutResetX = $percentX + $PercentW + 8
-        $width = $layoutResetX + $ResetW + $RightMargin
-    } elseif ($script:displayMode -eq "percentOnly") {
-        $percentX = $GaugeX
-        $width = $GaugeX + $PercentW + $RightMargin
     } elseif ($script:displayMode -eq "compact") {
-        $width = [int]($BarWidth / 2)
-        $gaugeW = $width - $GaugeX - 6 - $PercentW - $RightMargin
+        $gaugeW = [int]($BarWidth / 2) - $GaugeX - 6 - $PercentW - $RightMargin
         $percentX = $GaugeX + $gaugeW + 6
     }
+    $width = $percentX + $PercentW + $RightMargin
+    if ($script:showReset) { $width += 8 + $ResetW }
     foreach ($row in $allRows) {
         $row.Track.Width = $gaugeW
         $row.Track.Visible = $script:displayMode -in @("full", "compact")
         $row.Percent.Left = $percentX
-        $row.Reset.Left = $layoutResetX
-        $row.Reset.Visible = $script:displayMode -in @("full", "percentAndReset")
+        $row.Reset.Left = $percentX + $PercentW + 8
+        $row.Reset.Visible = $script:showReset
     }
     $form.ClientSize = New-Object System.Drawing.Size($width, $BarHeight)
     $compactItem.Checked = $script:displayMode -eq "compact"
     $percentOnlyItem.Checked = $script:displayMode -eq "percentOnly"
-    $percentAndResetItem.Checked = $script:displayMode -eq "percentAndReset"
+    $resetTimeItem.Checked = $script:showReset
     Show-Cached | Out-Null   # re-scale the fills to the new gauge width
 }
 
@@ -785,7 +786,12 @@ function Switch-BarDisplayMode([string]$Mode) {
 
 $compactItem.Add_Click({ Switch-BarDisplayMode "compact" })
 $percentOnlyItem.Add_Click({ Switch-BarDisplayMode "percentOnly" })
-$percentAndResetItem.Add_Click({ Switch-BarDisplayMode "percentAndReset" })
+$resetTimeItem.Add_Click({
+    $script:showReset = -not $script:showReset
+    Set-BarLayout
+    Set-BarPosition
+    Save-Config
+})
 
 # Dragging slides the strip sideways along the taskbar.
 $dragDown = {

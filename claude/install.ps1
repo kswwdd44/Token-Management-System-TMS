@@ -15,7 +15,7 @@ Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $
 }
 New-Item -ItemType Directory -Path $target -Force | Out-Null
 foreach ($name in $required) { Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination (Join-Path $target $name) -Force }
-@{ product=$product; version='1.3.1' } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $target '.tms-install.json') -Encoding UTF8
+@{ product=$product; version='1.3.2' } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $target '.tms-install.json') -Encoding UTF8
 Get-ChildItem -LiteralPath $target -File | Unblock-File -ErrorAction SilentlyContinue
 $vbs = Join-Path $target "Start $product Usage Bar.vbs"
 if (-not $NoShortcuts) {
@@ -25,9 +25,9 @@ if (-not $NoShortcuts) {
         $link.TargetPath = Join-Path $env:WINDIR 'System32\wscript.exe'
         $link.Arguments = '"' + $vbs + '"'
         $link.WorkingDirectory = $target
-        $link.Description = "TMS 1.3.1 - $product usage strip"
+        $link.Description = "TMS 1.3.2 - $product usage strip"
         $link.Save()
     }
 }
 if (-not $NoLaunch) { Start-Process -FilePath (Join-Path $env:WINDIR 'System32\wscript.exe') -ArgumentList ('"' + $vbs + '"') -WindowStyle Hidden }
-Write-Output "Installed TMS 1.3.1 ($product) to $target"
+Write-Output "Installed TMS 1.3.2 ($product) to $target"

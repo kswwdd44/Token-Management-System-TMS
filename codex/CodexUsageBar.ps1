@@ -23,7 +23,7 @@ public static class CodexBarNative {
 [CodexBarNative]::SetProcessDPIAware() | Out-Null
 [System.Windows.Forms.Application]::EnableVisualStyles()
 
-$script:version = "1.3.1"
+$script:version = "1.3.2"
 $script:mutex = [System.Threading.Mutex]::new($false, "Local\CodexUsageBar")
 $created = $false
 try { $created = $script:mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $created = $true }
@@ -35,6 +35,7 @@ $script:refreshing = $false
 $script:offsetX = 415
 $script:refreshSeconds = 300
 $script:displayMode = "full"
+$script:showReset = $true
 $script:lastTip = ""
 $script:logPath = Join-Path $env:TEMP "CodexUsageBar.log"
 $script:configDir = Join-Path $env:USERPROFILE ".codex-usage-bar"
@@ -78,13 +79,15 @@ function Load-Config {
             $saved = Get-Content -Raw -LiteralPath $script:configPath | ConvertFrom-Json
             if ($null -ne $saved.offsetX) { $script:offsetX = [int]$saved.offsetX }
             if ($null -ne $saved.refreshSeconds) { $script:refreshSeconds = [Math]::Max(60, [int]$saved.refreshSeconds) }
-            if ($saved.displayMode -in @("full", "compact", "percentOnly", "percentAndReset")) {
+            if ($saved.displayMode -in @("full", "compact", "percentOnly")) {
                 $script:displayMode = $saved.displayMode
-            } elseif ($saved.percentOnly -eq $true) {
+            } elseif ($saved.displayMode -eq "percentAndReset" -or $saved.percentOnly -eq $true) {
                 $script:displayMode = "percentOnly"
             } elseif ($saved.compact -eq $true) {
                 $script:displayMode = "compact"
             }
+            # Configs before 1.3.2 had no toggle: keep the time exactly where they showed it.
+            $script:showReset = if ($null -ne $saved.showReset) { [bool]$saved.showReset } else { $saved.displayMode -eq "percentAndReset" -or $script:displayMode -eq "full" }
         } else { $script:offsetX = Get-ClaudeOffset }
     } catch { $script:offsetX = Get-ClaudeOffset }
 }
@@ -96,6 +99,7 @@ function Save-Config {
             offsetX = $script:offsetX
             refreshSeconds = $script:refreshSeconds
             displayMode = $script:displayMode
+            showReset = $script:showReset
         } |
             ConvertTo-Json | Set-Content -LiteralPath $script:configPath -Encoding utf8
     } catch {}
@@ -258,7 +262,8 @@ $refreshItem = $menu.Items.Add("Refresh now")
 $detailsItem = $menu.Items.Add("Details")
 $compactItem = $menu.Items.Add("크기 절반으로 줄이기")
 $percentOnlyItem = $menu.Items.Add("바 숨기고 %만 표시")
-$percentAndResetItem = $menu.Items.Add("초기화 시각과 %만 표시")
+$resetTimeItem = New-Object System.Windows.Forms.ToolStripMenuItem("초기화 시간 표시")
+$menu.Items.Add($resetTimeItem) | Out-Null
 $menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator)) | Out-Null
 $exitItem = $menu.Items.Add("Exit")
 $barControls = @($form, $mark)
@@ -299,28 +304,24 @@ function Set-BarFill($Row) {
 }
 
 function Set-BarLayout {
-    $width = $barWidth
+    # Size mode sets the gauge; the reset column, when shown, follows the
+    # percentage and the box grows by exactly its width.
     $trackWidth = $gaugeW
     $usagePercentX = $percentX
-    $layoutResetX = $resetX
-    if ($script:displayMode -eq "percentAndReset") {
-        $usagePercentX = $gaugeX
-        $layoutResetX = $usagePercentX + $percentW + 8
-        $width = $layoutResetX + $resetW + $rightMargin
-    } elseif ($script:displayMode -eq "percentOnly") {
-        $width = $gaugeX + $percentW + $rightMargin
+    if ($script:displayMode -eq "percentOnly") {
         $usagePercentX = $gaugeX
     } elseif ($script:displayMode -eq "compact") {
-        $width = [int]($barWidth / 2)
-        $trackWidth = $width - $gaugeX - 6 - $percentW - $rightMargin
+        $trackWidth = [int]($barWidth / 2) - $gaugeX - 6 - $percentW - $rightMargin
         $usagePercentX = $gaugeX + $trackWidth + 6
     }
+    $width = $usagePercentX + $percentW + $rightMargin
+    if ($script:showReset) { $width += 8 + $resetW }
     foreach ($row in $allRows) {
-        $row.Track.Visible = $script:displayMode -in @("full", "compact")
         $row.Track.Width = $trackWidth
+        $row.Track.Visible = $script:displayMode -in @("full", "compact")
         $row.Percent.Left = $usagePercentX
-        $row.Reset.Left = $layoutResetX
-        $row.Reset.Visible = $script:displayMode -in @("full", "percentAndReset")
+        $row.Reset.Left = $usagePercentX + $percentW + 8
+        $row.Reset.Visible = $script:showReset
         Set-BarFill $row
     }
     $form.ClientSize = [System.Drawing.Size]::new($width, $barHeight)
@@ -329,7 +330,7 @@ function Set-BarLayout {
     finally { [CodexBarNative]::DeleteObject($region) | Out-Null }
     $compactItem.Checked = $script:displayMode -eq "compact"
     $percentOnlyItem.Checked = $script:displayMode -eq "percentOnly"
-    $percentAndResetItem.Checked = $script:displayMode -eq "percentAndReset"
+    $resetTimeItem.Checked = $script:showReset
     Set-BarPosition
 }
 
@@ -414,7 +415,12 @@ function Switch-BarDisplayMode([string]$Mode) {
 
 $compactItem.Add_Click({ Switch-BarDisplayMode "compact" })
 $percentOnlyItem.Add_Click({ Switch-BarDisplayMode "percentOnly" })
-$percentAndResetItem.Add_Click({ Switch-BarDisplayMode "percentAndReset" })
+$resetTimeItem.Add_Click({
+    $script:showReset = -not $script:showReset
+    Set-BarLayout
+    Set-BarPosition
+    Save-Config
+})
 $exitItem.Add_Click({ $form.Close() })
 
 $dragging = $false; $dragOrigin = 0
