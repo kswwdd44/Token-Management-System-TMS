@@ -9,7 +9,7 @@ PowerShell 스크립트로 만들어져 있어 별도 빌드 없이 실행할 �
 
 ## Windows 작업표시줄에서 바로 확인
 
-![Windows 작업표시줄에 나란히 표시된 Claude, Gemini, Codex의 5시간·7일 사용량](docs/taskbar-usage.png)
+![Claude, Codex, Gemini의 5시간·7일 사용량과 초기화 시각을 보여주는 TMS 막대](docs/taskbar-usage.png)
 
 Windows 작업표시줄 위에 사용량을 표시하므로 별도 창을 띄우거나 작업 화면의 공간을 따로 확보할 필요가 없습니다.
 
@@ -27,7 +27,7 @@ Windows 작업표시줄 위에 사용량을 표시하므로 별도 창을 띄우
 | [`codex/`](codex/) | Codex 사용량 막대 | Codex CLI + ChatGPT 계정 로그인 (`codex login`) |
 | [`gemini/`](gemini/) | Gemini 사용량 막대 | Google Antigravity CLI (`agy.exe`) 및 로그인 |
 
-필요한 막대만 실행할 수 있습니다. 위 이미지는 로컬 아이콘을 사용해 세 막대를 나란히 표시한 예입니다.
+필요한 막대만 실행할 수 있습니다. 위 이미지의 사용량과 시각은 예시입니다.
 
 ## Windows용 v1.3.2 다운로드
 
@@ -74,7 +74,7 @@ TMS는 로그인 정보를 개발자나 Agensi에 보내지 않습니다. Claude
 
 - 이 프로젝트는 Anthropic이나 OpenAI가 만든 공식 도구가 아니며, 두 회사와 관련이 없습니다.
   "Claude"는 Anthropic의, "Codex"와 "ChatGPT"는 OpenAI의 상표입니다.
-- 배포 스크립트는 제품 이름을 글자로 표시합니다. 위 사용 예시에는 로컬 아이콘이 표시됩니다.
+- 배포 스크립트는 제품 이름을 글자로 표시합니다. 위 사용 예시도 배포 스크립트 화면입니다.
 - Claude 막대가 쓰는 사용량 주소는 공식 문서로 공개된 API가 아닙니다.
   예고 없이 바뀌거나 막힐 수 있습니다. 사용 여부는 각자 이용약관을 확인하고 판단하세요.
 
