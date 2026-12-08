@@ -29,6 +29,7 @@ if (-not $created) { $script:mutex.Dispose(); exit 0 }
 
 $script:refreshing = $false
 $script:displayMode = "full"
+$script:showReset = $true
 $script:offsetX = 844
 $script:refreshSeconds = 300
 $script:lastTip = ""
@@ -102,13 +103,15 @@ function Load-Config {
             $saved = Get-Content -Raw -LiteralPath $script:configPath | ConvertFrom-Json
             if ($null -ne $saved.offsetX) { $script:offsetX = [int]$saved.offsetX }
             if ($null -ne $saved.refreshSeconds) { $script:refreshSeconds = [Math]::Max(60, [int]$saved.refreshSeconds) }
-            if ($saved.displayMode -in @("full", "compact", "percentOnly", "percentAndReset")) {
+            if ($saved.displayMode -in @("full", "compact", "percentOnly")) {
                 $script:displayMode = $saved.displayMode
-            } elseif ($saved.percentOnly -eq $true) {
+            } elseif ($saved.displayMode -eq "percentAndReset" -or $saved.percentOnly -eq $true) {
                 $script:displayMode = "percentOnly"
             } elseif ($saved.compact -eq $true) {
                 $script:displayMode = "compact"
             }
+            # Configs before 1.3.2 had no toggle: keep the time exactly where they showed it.
+            $script:showReset = if ($null -ne $saved.showReset) { [bool]$saved.showReset } else { $saved.displayMode -eq "percentAndReset" -or $script:displayMode -eq "full" }
             if ($null -ne $saved.cacheFivePercent) { $script:cacheFivePercent = [double]$saved.cacheFivePercent }
             if ($null -ne $saved.cacheFiveReset) { $script:cacheFiveReset = [string]$saved.cacheFiveReset }
             if ($null -ne $saved.cacheSevenPercent) { $script:cacheSevenPercent = [double]$saved.cacheSevenPercent }
@@ -130,6 +133,7 @@ function Save-Config {
             offsetX           = $script:offsetX
             refreshSeconds    = $script:refreshSeconds
             displayMode       = $script:displayMode
+            showReset         = $script:showReset
             cacheFivePercent  = $script:cacheFivePercent
             cacheFiveReset    = $script:cacheFiveReset
             cacheSevenPercent = $script:cacheSevenPercent
@@ -269,7 +273,8 @@ $compactItem = New-Object System.Windows.Forms.ToolStripMenuItem("크기 절반�
 $menu.Items.Add($compactItem) | Out-Null
 $percentOnlyItem = New-Object System.Windows.Forms.ToolStripMenuItem("바 숨기고 %만 표시")
 $menu.Items.Add($percentOnlyItem) | Out-Null
-$percentAndResetItem = $menu.Items.Add("초기화 시각과 %만 표시")
+$resetTimeItem = New-Object System.Windows.Forms.ToolStripMenuItem("초기화 시간 표시")
+$menu.Items.Add($resetTimeItem) | Out-Null
 $menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator)) | Out-Null
 $exitItem = $menu.Items.Add("Exit")
 $form.ContextMenuStrip = $menu
@@ -317,34 +322,30 @@ function Show-Cached {
 }
 
 function Set-BarLayout {
-    $width = $barWidth
+    # Size mode sets the gauge; the reset column, when shown, follows the
+    # percentage and the box grows by exactly its width.
     $gW = $gaugeW
     $pX = $percentX
-    $layoutResetX = $resetX
-    if ($script:displayMode -eq "percentAndReset") {
+    if ($script:displayMode -eq "percentOnly") {
         $pX = $gaugeX
-        $layoutResetX = $pX + $percentW + 8
-        $width = $layoutResetX + $resetW + $rightMargin
-    } elseif ($script:displayMode -eq "percentOnly") {
-        $pX = $gaugeX
-        $width = $gaugeX + $percentW + $rightMargin
     } elseif ($script:displayMode -eq "compact") {
-        $width = [int]($barWidth / 2)
-        $gW = $width - $gaugeX - 6 - $percentW - $rightMargin
+        $gW = [int]($barWidth / 2) - $gaugeX - 6 - $percentW - $rightMargin
         $pX = $gaugeX + $gW + 6
     }
+    $width = $pX + $percentW + $rightMargin
+    if ($script:showReset) { $width += 8 + $resetW }
     foreach ($row in $allRows) {
         $row.Track.Width = $gW
         $row.Track.Visible = $script:displayMode -in @("full", "compact")
         $row.Percent.Left = $pX
-        $row.Reset.Left = $layoutResetX
-        $row.Reset.Visible = $script:displayMode -in @("full", "percentAndReset")
+        $row.Reset.Left = $pX + $percentW + 8
+        $row.Reset.Visible = $script:showReset
     }
     $form.ClientSize = New-Object System.Drawing.Size($width, $barHeight)
     $form.Region = [System.Drawing.Region]::FromHrgn([GeminiBarNative]::CreateRoundRectRgn(0, 0, $form.Width, $form.Height, 12, 12))
     $compactItem.Checked = $script:displayMode -eq "compact"
     $percentOnlyItem.Checked = $script:displayMode -eq "percentOnly"
-    $percentAndResetItem.Checked = $script:displayMode -eq "percentAndReset"
+    $resetTimeItem.Checked = $script:showReset
     Show-Cached
 }
 
@@ -426,7 +427,12 @@ function Switch-BarDisplayMode([string]$Mode) {
 
 $compactItem.Add_Click({ Switch-BarDisplayMode "compact" })
 $percentOnlyItem.Add_Click({ Switch-BarDisplayMode "percentOnly" })
-$percentAndResetItem.Add_Click({ Switch-BarDisplayMode "percentAndReset" })
+$resetTimeItem.Add_Click({
+    $script:showReset = -not $script:showReset
+    Set-BarLayout
+    Set-BarPosition
+    Save-Config
+})
 
 $script:dragging = $false; $script:dragOrigin = 0
 $dragDown = { param($s,$e) if ($e.Button -eq [System.Windows.Forms.MouseButtons]::Left) { $script:dragging = $true; $script:dragOrigin = [System.Windows.Forms.Cursor]::Position.X - $form.Location.X } }
