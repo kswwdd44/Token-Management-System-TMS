@@ -1,4 +1,4 @@
-TMS 1.3.0 - Codex usage strip
+TMS 1.3.1 - Codex usage strip
 
 Windows 10/11 with Windows PowerShell 5.1 and an interactive Explorer taskbar.
 Requires separately installed Codex CLI and the user's own supported account.
@@ -21,4 +21,4 @@ Its distribution/use permissions require confirmation before a commercial launch
 The historical token-renewal helper may run a small Claude request and use quota.
 Do not enter or send credentials to the TMS seller or Agensi.
 
-Right-click to choose half-width or percentage-only display. The selected mode is saved.
+Right-click to choose half-width, percentage-only, or percentage and reset time display. The selected mode is saved.
