@@ -1,4 +1,4 @@
-TMS 1.2.0 - Codex usage strip
+TMS 1.3.0 - Codex usage strip
 
 Windows 10/11 with Windows PowerShell 5.1 and an interactive Explorer taskbar.
 Requires separately installed Codex CLI and the user's own supported account.

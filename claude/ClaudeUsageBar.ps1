@@ -89,7 +89,7 @@ public class BarCredMan {
 [System.Windows.Forms.Application]::EnableVisualStyles()
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$script:version = "1.2.0"
+$script:version = "1.3.0"
 $script:singleInstance = New-Object System.Threading.Mutex($false, "Local\ClaudeUsageBar")
 $script:owns = $false
 try { $script:owns = $script:singleInstance.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $script:owns = $true }

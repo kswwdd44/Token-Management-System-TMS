@@ -1,3 +1,9 @@
+1.3.0
+- Added the Gemini (Google Antigravity) usage strip alongside Claude and Codex.
+- Added half-width and percentage-only display modes for all three strips.
+- Saved each strip's display mode between sessions.
+- Packaged all three strips in one Windows ZIP. Gemini runs from its extracted folder.
+
 1.2.0
 - Unified Claude and Codex version labels at 1.2.0.
 - Added a sign-in startup toggle to both context menus.

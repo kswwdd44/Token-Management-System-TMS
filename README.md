@@ -28,9 +28,9 @@ Windows 작업표시줄 위에 사용량을 표시하므로 별도 창을 띄우
 
 필요한 막대만 실행할 수 있습니다. 위 이미지는 로컬 아이콘을 사용해 세 막대를 나란히 표시한 예입니다.
 
-## v1.2.0 이전 배포본
+## Windows용 v1.3.0 다운로드
 
-[**Windows 배포 ZIP 다운로드**](https://github.com/kswwdd44/Token-Management-System-TMS/releases/download/v1.2.0/TMS-v1.2.0-Windows.zip) · [릴리스 설명](https://github.com/kswwdd44/Token-Management-System-TMS/releases/tag/v1.2.0)
+[**Windows 배포 ZIP 다운로드**](https://github.com/kswwdd44/Token-Management-System-TMS/releases/download/v1.3.0/TMS-v1.3.0-Windows.zip) · [릴리스 설명](https://github.com/kswwdd44/Token-Management-System-TMS/releases/tag/v1.3.0)
 
 - **로그인 시 자동 실행 설정** — 우클릭 메뉴에서 Windows 로그인 시 실행을 켜고 끌 수 있습니다.
 - **공식 초기화권 화면으로 바로 이동** — 왼쪽 제품명을 클릭하고 확인하면 해당 서비스의 공식 사용량 화면이 열립니다. 초기화권은 공식 화면에서 최종 사용합니다.
@@ -39,11 +39,11 @@ Windows 작업표시줄 위에 사용량을 표시하므로 별도 창을 띄우
 
 ## 설치
 
-1. 세 막대와 최신 표시 옵션을 사용하려면 이 저장소에서 **Code → Download ZIP**을 선택합니다.
+1. 위의 Windows용 ZIP을 내려받아 원하는 폴더에 압축을 풉니다.
 2. 쓰고 싶은 폴더(`claude` 또는 `codex`)에서 `Install.cmd`를 더블클릭합니다.
 3. 작업 표시줄 왼쪽에 막대가 나타납니다. Windows 로그인 시 자동으로 실행됩니다. 우클릭 메뉴에서 끌 수 있습니다.
 
-Gemini는 소스 ZIP의 `gemini/`에서 `Start Gemini Usage Bar.vbs`를 더블클릭해 실행합니다. Windows 로그인 시 자동 실행은 막대의 우클릭 메뉴에서 설정합니다.
+Gemini는 압축을 푼 `gemini/` 폴더에서 `Start Gemini Usage Bar.vbs`를 더블클릭해 실행합니다. Windows 로그인 시 자동 실행은 막대의 우클릭 메뉴에서 설정합니다. 자동 실행을 사용한다면 폴더를 옮기기 전에 설정을 끄고, 옮긴 뒤 다시 켜세요.
 
 "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**을 누르세요. 서명되지 않은 스크립트라서 뜨는 경고입니다.
 
@@ -79,7 +79,7 @@ TMS는 로그인 정보를 개발자나 Agensi에 보내지 않습니다. Claude
 
 ## 검증 범위와 알려진 제한
 
-- Windows PowerShell 5.1 구문 검사와 별도 테스트 폴더에서의 설치·업데이트·진단·삭제 및 초기화 화면 클릭 연결 검사를 수행했습니다.
+- Windows PowerShell 5.1 구문, 배포 ZIP 내용, 별도 테스트 폴더의 Claude·Codex 설치·업데이트·진단·삭제를 확인했습니다.
 - 새 Windows 계정, 재부팅 후 자동 실행, 실제 계정의 인증·사용량 조회는 이번 릴리스 검사에서 검증하지 않았습니다.
 - Claude 바의 기존 로그인 토큰·비공개 사용량 API 접근 방식은 공급자의 배포 허용 여부를 별도로 확인해야 합니다. 이 공개 릴리스는 공급자 승인 또는 Agensi 판매 승인을 의미하지 않습니다.
 - 문제가 있으면 실행 중인 바를 종료하고 [v1.0.0 릴리스](https://github.com/kswwdd44/Token-Management-System-TMS/releases/tag/v1.0.0)의 설치본으로 되돌릴 수 있습니다.

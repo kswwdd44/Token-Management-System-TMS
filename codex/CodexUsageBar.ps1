@@ -23,7 +23,7 @@ public static class CodexBarNative {
 [CodexBarNative]::SetProcessDPIAware() | Out-Null
 [System.Windows.Forms.Application]::EnableVisualStyles()
 
-$script:version = "1.2.0"
+$script:version = "1.3.0"
 $script:mutex = [System.Threading.Mutex]::new($false, "Local\CodexUsageBar")
 $created = $false
 try { $created = $script:mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $created = $true }

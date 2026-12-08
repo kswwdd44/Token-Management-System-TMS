@@ -1,4 +1,4 @@
-TMS 1.2.0 - data access and release review
+TMS 1.3.0 - data access and release review
 
 Claude monitor (historical implementation retained for review)
 - Searches Windows Credential Manager targets matching Claude/Anthropic and/or
@@ -15,6 +15,12 @@ Codex monitor
 - Runs the user's installed codex app-server and requests account/rateLimits/read.
 - Uses the CLI's authentication; TMS does not parse the Codex auth token file.
 - API/CLI behavior and available usage windows may change.
+
+Gemini monitor
+- Runs the installed Antigravity CLI with agy usage --json.
+- Uses the CLI's existing account session. The script does not read its credential files.
+- Runs from the extracted gemini folder. Its sign-in shortcut points to that folder.
+- Display preferences are stored in .gemini-usage-bar in the user profile.
 
 Local effects
 - User installation: LOCALAPPDATA/ClaudeUsageBar and/or CodexUsageBar.

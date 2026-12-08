@@ -1,7 +1,7 @@
-Gemini Usage Bar
+TMS 1.3.0 - Gemini usage strip
 ================
 
-Run "Start Gemini Usage Bar.vbs" to place a Gemini (Antigravity) usage strip next to CodexUsageBar on the Windows taskbar.
+Extract the ZIP to a permanent folder, install and sign in to Google Antigravity CLI (agy.exe), and run "Start Gemini Usage Bar.vbs" to place a Gemini (Antigravity) usage strip next to CodexUsageBar on the Windows taskbar.
 
 - 5h and 7d usage bars (powered by `agy usage --json`)
 - Reset date/time shown beside each bar

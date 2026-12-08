@@ -33,7 +33,7 @@ foreach ($name in $products) {
     }
 }
 [ordered]@{
-    diagnosticVersion='1.2.0'; windows=($env:OS -eq 'Windows_NT');
+    diagnosticVersion='1.3.0'; windows=($env:OS -eq 'Windows_NT');
     powershellVersion=$PSVersionTable.PSVersion.ToString();
     inspection='Saved files and command availability only; no live account/quota check.';
     accountAccess='No credential contents read, no provider requests, no model runs.';
