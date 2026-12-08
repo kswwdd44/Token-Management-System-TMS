@@ -20,3 +20,5 @@ uses local Claude Code credentials and an undocumented provider usage endpoint.
 Its distribution/use permissions require confirmation before a commercial launch.
 The historical token-renewal helper may run a small Claude request and use quota.
 Do not enter or send credentials to the TMS seller or Agensi.
+
+Right-click to choose half-width or percentage-only display. The selected mode is saved.

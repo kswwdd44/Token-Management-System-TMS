@@ -25,25 +25,25 @@ function Open-UsageBarReset {
     $script:resetDialogOpen = $true
     try {
         $steps = if ($script:usageBarProduct -eq 'Claude') {
-            "Choose Reset for free under Limit resets, then confirm on the official page."
+            "Limit resets에서 Reset for free를 누른 뒤 최종 확인하세요."
         } else {
-            "Select an available reset, then confirm on the official page. If it is missing, check Settings > Usage & billing in the desktop app."
+            "사용 가능한 초기화권(Available / Use reset)을 선택한 뒤 최종 확인하세요.`r`n메뉴가 보이지 않으면 Codex 앱의 Settings > Usage & billing에서 확인하세요."
         }
-        $message = "Open the official $script:usageBarProduct reset screen?`r`n`r`n$steps`r`n`r`nCheck availability and covered limits there. This dialog does not use a reset."
-        $answer = [System.Windows.Forms.MessageBox]::Show($message, "$script:usageBarProduct reset", [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Question, [System.Windows.Forms.MessageBoxDefaultButton]::Button2)
+        $message = "$script:usageBarProduct 초기화권 사용 화면으로 이동할까요?`r`n`r`n$steps`r`n`r`n보유한 초기화권과 적용 범위를 공식 화면에서 확인하세요. 이 창에서는 초기화권을 소모하지 않습니다."
+        $answer = [System.Windows.Forms.MessageBox]::Show($message, "$script:usageBarProduct 초기화권", [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Question, [System.Windows.Forms.MessageBoxDefaultButton]::Button2)
         if ($answer -eq [System.Windows.Forms.DialogResult]::Yes) {
             Start-Process -FilePath $script:usageBarResetUrl -ErrorAction Stop | Out-Null
         }
     } catch {
-        [System.Windows.Forms.MessageBox]::Show("Could not open the official usage page.`r`n$script:usageBarResetUrl`r`n$($_.Exception.Message)", 'Usage Bar') | Out-Null
+        [System.Windows.Forms.MessageBox]::Show("공식 사용량 화면을 열지 못했습니다.`r`n$script:usageBarResetUrl`r`n$($_.Exception.Message)", 'Usage Bar') | Out-Null
     } finally { $script:resetDialogOpen = $false }
 }
 
-$resetItem = $menu.Items.Insert(0, (New-Object System.Windows.Forms.ToolStripMenuItem('Open reset screen...')))
+$resetItem = $menu.Items.Insert(0, (New-Object System.Windows.Forms.ToolStripMenuItem('초기화권 사용 화면 열기...')))
 # Insert returns void; retrieve the inserted item explicitly.
 $resetItem = $menu.Items[0]
 $resetItem.Add_Click({ Open-UsageBarReset })
-$startupItem = New-Object System.Windows.Forms.ToolStripMenuItem('Start when I sign in to Windows')
+$startupItem = New-Object System.Windows.Forms.ToolStripMenuItem('Windows 로그인 시 자동 실행')
 $menu.Items.Insert(1, $startupItem)
 $menu.Add_Opening({ $startupItem.Checked = Test-Path -LiteralPath (Get-UsageBarStartupPath) })
 $startupItem.Add_Click({
@@ -51,7 +51,7 @@ $startupItem.Add_Click({
         Set-UsageBarStartup (-not (Test-Path -LiteralPath (Get-UsageBarStartupPath)))
         $startupItem.Checked = Test-Path -LiteralPath (Get-UsageBarStartupPath)
     } catch {
-        [System.Windows.Forms.MessageBox]::Show("Could not change the startup setting.`r`n$($_.Exception.Message)", 'Usage Bar') | Out-Null
+        [System.Windows.Forms.MessageBox]::Show("자동 실행 설정을 변경하지 못했습니다.`r`n$($_.Exception.Message)", 'Usage Bar') | Out-Null
     }
 })
 $mark.Cursor = [System.Windows.Forms.Cursors]::Hand

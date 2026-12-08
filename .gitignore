@@ -4,5 +4,6 @@
 *.log
 config.json
 
-# No logo artwork in this repository.
+# Exclude standalone logo artwork.
 *.png
+!/docs/taskbar-usage.png

@@ -11,6 +11,7 @@ public static class CodexBarNative {
     [DllImport("user32.dll", CharSet = CharSet.Auto)] public static extern IntPtr FindWindow(string cls, string title);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out CodexBarRect rect);
     [DllImport("gdi32.dll")] public static extern IntPtr CreateRoundRectRgn(int left, int top, int right, int bottom, int width, int height);
+    [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr handle);
     [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr hWnd, int index);
     [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr hWnd, int index, int value);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
@@ -31,20 +32,22 @@ if (-not $created) { $script:mutex.Dispose(); exit 0 }
 $script:server = $null
 $script:requestId = 0
 $script:refreshing = $false
-$script:offsetX = 12
+$script:offsetX = 415
 $script:refreshSeconds = 300
+$script:compact = $false
+$script:percentOnly = $false
 $script:lastTip = ""
 $script:logPath = Join-Path $env:TEMP "CodexUsageBar.log"
 $script:configDir = Join-Path $env:USERPROFILE ".codex-usage-bar"
 $script:configPath = Join-Path $script:configDir "config.json"
 
-$CodexBase = [System.Drawing.Color]::FromArgb(20, 25, 34)
-$CodexSurface = [System.Drawing.Color]::FromArgb(47, 52, 65)
-$CodexText = [System.Drawing.Color]::White
-$CodexMuted = [System.Drawing.Color]::FromArgb(145, 153, 172)
-$CodexBlue = [System.Drawing.Color]::FromArgb(76, 201, 240)
-$CodexAmber = [System.Drawing.Color]::FromArgb(255, 190, 74)
-$CodexRed = [System.Drawing.Color]::FromArgb(255, 82, 82)
+$CodexBase = [System.Drawing.Color]::FromArgb(240, 238, 230)
+$CodexSurface = [System.Drawing.Color]::FromArgb(214, 211, 199)
+$CodexText = [System.Drawing.Color]::FromArgb(20, 20, 19)
+$CodexMuted = [System.Drawing.Color]::FromArgb(107, 104, 98)
+$CodexBlue = [System.Drawing.Color]::FromArgb(26, 98, 151)
+$CodexAmber = [System.Drawing.Color]::FromArgb(137, 86, 27)
+$CodexRed = [System.Drawing.Color]::FromArgb(168, 50, 42)
 
 function Get-UsageColor([double]$Percent) {
     if ($Percent -ge 90) { return $CodexRed }
@@ -59,9 +62,7 @@ function Get-TaskbarRect {
     return $null
 }
 
-function Get-DefaultOffset {
-    # Sit beside ClaudeUsageBar when it is installed; otherwise start at the
-    # left edge of the taskbar.
+function Get-ClaudeOffset {
     $path = Join-Path $env:USERPROFILE ".claude-usage-bar\config.json"
     try {
         if (Test-Path -LiteralPath $path) {
@@ -69,7 +70,7 @@ function Get-DefaultOffset {
             if ($null -ne $saved.offsetX) { return ([int]$saved.offsetX + 415) }
         }
     } catch {}
-    return 12
+    return 415
 }
 
 function Load-Config {
@@ -78,14 +79,21 @@ function Load-Config {
             $saved = Get-Content -Raw -LiteralPath $script:configPath | ConvertFrom-Json
             if ($null -ne $saved.offsetX) { $script:offsetX = [int]$saved.offsetX }
             if ($null -ne $saved.refreshSeconds) { $script:refreshSeconds = [Math]::Max(60, [int]$saved.refreshSeconds) }
-        } else { $script:offsetX = Get-DefaultOffset }
-    } catch { $script:offsetX = Get-DefaultOffset }
+            $script:percentOnly = $saved.percentOnly -eq $true
+            $script:compact = -not $script:percentOnly -and ($saved.compact -eq $true)
+        } else { $script:offsetX = Get-ClaudeOffset }
+    } catch { $script:offsetX = Get-ClaudeOffset }
 }
 
 function Save-Config {
     try {
         if (-not (Test-Path -LiteralPath $script:configDir)) { New-Item -ItemType Directory -Path $script:configDir -Force | Out-Null }
-        [ordered]@{ offsetX = $script:offsetX; refreshSeconds = $script:refreshSeconds } |
+        [ordered]@{
+            offsetX = $script:offsetX
+            refreshSeconds = $script:refreshSeconds
+            compact = $script:compact
+            percentOnly = $script:percentOnly
+        } |
             ConvertTo-Json | Set-Content -LiteralPath $script:configPath -Encoding utf8
     } catch {}
 }
@@ -182,7 +190,7 @@ if ($null -eq $taskbarRect) { [System.Windows.Forms.MessageBox]::Show("Taskbar n
 $barHeight = [Math]::Max(34, ($taskbarRect.Bottom - $taskbarRect.Top) - 8)
 $barWidth = 405
 $markX = 8; $markW = 45; $labelX = 58; $labelW = 26; $gaugeX = 90; $gaugeH = 7
-$percentW = 48; $resetW = 84; $rightMargin = 10
+$percentW = 40; $resetW = 84; $rightMargin = 10
 $gaugeW = $barWidth - $gaugeX - 6 - $percentW - 8 - $resetW - $rightMargin
 $percentX = $gaugeX + $gaugeW + 6; $resetX = $percentX + $percentW + 8
 
@@ -192,7 +200,6 @@ $form.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::None
 $form.StartPosition = [System.Windows.Forms.FormStartPosition]::Manual
 $form.ShowInTaskbar = $false; $form.TopMost = $true; $form.BackColor = $CodexBase
 $form.ClientSize = New-Object System.Drawing.Size($barWidth, $barHeight)
-$form.Region = [System.Drawing.Region]::FromHrgn([CodexBarNative]::CreateRoundRectRgn(0, 0, $form.Width, $form.Height, 12, 12))
 $rowHeight = [int](($barHeight - 4) / 2); $row1Y = 2; $row2Y = 2 + $rowHeight
 
 function New-CodexRow([string]$Name, [int]$Y) {
@@ -210,13 +217,12 @@ function New-CodexRow([string]$Name, [int]$Y) {
     $reset = New-Object System.Windows.Forms.Label
     $reset.Text = "--/-- --:--"; $reset.ForeColor = $CodexMuted; $reset.Font = New-Object System.Drawing.Font("Segoe UI", 8); $reset.AutoSize = $false; $reset.TextAlign = [System.Drawing.ContentAlignment]::MiddleLeft
     $reset.Location = New-Object System.Drawing.Point($resetX, $Y); $reset.Size = New-Object System.Drawing.Size($resetW, $rowHeight); $form.Controls.Add($reset)
-    return @{ Label=$label; Track=$track; Fill=$fill; Percent=$percent; Reset=$reset }
+    return @{ Label=$label; Track=$track; Fill=$fill; Percent=$percent; Reset=$reset; UsedPercent=0.0 }
 }
 
 $rowFive = New-CodexRow "5h" $row1Y
 $rowSeven = New-CodexRow "7d" $row2Y
 $allRows = @($rowFive, $rowSeven)
-
 function Show-MarkText($Graphics, $Bounds, [string]$Text, $Color) {
     # Shrink the font until the name fits the column at any display scale.
     $flags = [System.Windows.Forms.TextFormatFlags]'HorizontalCenter, VerticalCenter, SingleLine, NoPadding'
@@ -245,8 +251,15 @@ $mark.Add_Paint({
 
 $tooltip = New-Object System.Windows.Forms.ToolTip; $tooltip.AutoPopDelay = 12000; $tooltip.InitialDelay = 300
 $menu = New-Object System.Windows.Forms.ContextMenuStrip
-$refreshItem = $menu.Items.Add("Refresh now"); $detailsItem = $menu.Items.Add("Details"); $menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator)) | Out-Null; $exitItem = $menu.Items.Add("Exit")
-$form.ContextMenuStrip = $menu
+$refreshItem = $menu.Items.Add("Refresh now")
+$detailsItem = $menu.Items.Add("Details")
+$compactItem = $menu.Items.Add("크기 절반으로 줄이기")
+$percentOnlyItem = $menu.Items.Add("바 숨기고 %만 표시")
+$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator)) | Out-Null
+$exitItem = $menu.Items.Add("Exit")
+$barControls = @($form, $mark)
+foreach ($row in $allRows) { $barControls += @($row.Label, $row.Track, $row.Fill, $row.Percent, $row.Reset) }
+foreach ($control in $barControls) { $control.ContextMenuStrip = $menu }
 
 function Set-BarPosition {
     $rect = Get-TaskbarRect
@@ -277,6 +290,53 @@ function Set-BarRow($Row, $Window) {
     $Row.Percent.Text = ("{0}%" -f [int][Math]::Round($used)); $Row.Percent.ForeColor = $color; $Row.Fill.BackColor = $color; $Row.Fill.Width = [int][Math]::Round($Row.Track.ClientSize.Width * $used / 100); $Row.Reset.Text = Format-Reset $Window.resetsAt; $Row.Reset.ForeColor = $color
 }
 
+function Set-BarFill($Row) {
+    $Row.Fill.Width = [int][Math]::Round($Row.Track.ClientSize.Width * $Row.UsedPercent / 100)
+}
+
+function Set-BarLayout {
+    $width = $barWidth
+    $trackWidth = $gaugeW
+    $usagePercentX = $percentX
+    if ($script:percentOnly) {
+        $width = $gaugeX + $percentW + $rightMargin
+        $usagePercentX = $gaugeX
+    } elseif ($script:compact) {
+        $width = [int]($barWidth / 2)
+        $trackWidth = $width - $gaugeX - 6 - $percentW - $rightMargin
+        $usagePercentX = $gaugeX + $trackWidth + 6
+    }
+    foreach ($row in $allRows) {
+        $row.Track.Visible = -not $script:percentOnly
+        $row.Track.Width = $trackWidth
+        $row.Percent.Left = $usagePercentX
+        $row.Reset.Visible = -not ($script:compact -or $script:percentOnly)
+        Set-BarFill $row
+    }
+    $form.ClientSize = [System.Drawing.Size]::new($width, $barHeight)
+    $region = [CodexBarNative]::CreateRoundRectRgn(0, 0, $form.Width, $form.Height, 12, 12)
+    try { $form.Region = [System.Drawing.Region]::FromHrgn($region) }
+    finally { [CodexBarNative]::DeleteObject($region) | Out-Null }
+    $compactItem.Checked = $script:compact
+    $percentOnlyItem.Checked = $script:percentOnly
+    Set-BarPosition
+}
+
+function Set-BarRow($Row, $Window) {
+    if ($null -eq $Window) {
+        $Row.Percent.Text = "--%"; $Row.Percent.ForeColor = $CodexMuted
+        $Row.Reset.Text = "--/-- --:--"; $Row.Reset.ForeColor = $CodexMuted
+        $Row.UsedPercent = 0.0
+        Set-BarFill $Row
+        return
+    }
+    $used = [Math]::Max(0.0, [Math]::Min(100.0, [double]$Window.usedPercent))
+    $color = Get-UsageColor $used
+    $Row.Percent.Text = ("{0}%" -f [int][Math]::Round($used)); $Row.Percent.ForeColor = $color; $Row.Fill.BackColor = $color; $Row.Reset.Text = Format-Reset $Window.resetsAt; $Row.Reset.ForeColor = $color
+    $Row.UsedPercent = $used
+    Set-BarFill $Row
+}
+
 function Show-Message([string]$Text, $Color) {
     # The strip has no spare row, so problems are spelled out in the reset
     # column where they cannot be missed.
@@ -297,7 +357,7 @@ function Update-Usage {
         if ($null -ne $limits.primary) { $lines += "5 hours: $([int][Math]::Round([double]$limits.primary.usedPercent))% used - resets $(Format-Reset $limits.primary.resetsAt)" }
         if ($null -ne $limits.secondary) { $lines += "7 days: $([int][Math]::Round([double]$limits.secondary.usedPercent))% used - resets $(Format-Reset $limits.secondary.resetsAt)" }
         $script:lastTip = $lines -join "`n"
-        foreach($target in @($form,$mark,$rowFive.Label,$rowFive.Track,$rowFive.Percent,$rowFive.Reset,$rowSeven.Label,$rowSeven.Track,$rowSeven.Percent,$rowSeven.Reset)){ $tooltip.SetToolTip($target,$script:lastTip) }
+        foreach ($target in $barControls) { $tooltip.SetToolTip($target, $script:lastTip) }
         Remove-Item -LiteralPath $script:logPath -ErrorAction SilentlyContinue
     } catch {
         $raw = $_.Exception.Message
@@ -318,7 +378,7 @@ function Update-Usage {
             Show-Message $short $CodexRed
             $script:lastTip = "Connection error: $raw`n`nLog: $($script:logPath)"
         }
-        $tooltip.SetToolTip($form, $script:lastTip)
+        foreach ($target in $barControls) { $tooltip.SetToolTip($target, $script:lastTip) }
     } finally { $script:refreshing = $false }
 }
 
@@ -334,7 +394,19 @@ $script:usageBarResetUrl = 'https://chatgpt.com/settings/usage?tab=overview'
 . (Join-Path $PSScriptRoot 'UsageBarActions.ps1')
 
 $refreshItem.Add_Click({ Update-Usage })
-$detailsItem.Add_Click({ [System.Windows.Forms.MessageBox]::Show($(if($script:lastTip){$script:lastTip}else{"No data yet."}), "Codex Usage Bar $($script:version)") | Out-Null })
+$detailsItem.Add_Click({ [System.Windows.Forms.MessageBox]::Show($(if($script:lastTip){$script:lastTip}else{"No data yet."}), "Codex Usage Bar") | Out-Null })
+$compactItem.Add_Click({
+    $script:compact = -not $script:compact
+    if ($script:compact) { $script:percentOnly = $false }
+    Set-BarLayout
+    Save-Config
+})
+$percentOnlyItem.Add_Click({
+    $script:percentOnly = -not $script:percentOnly
+    if ($script:percentOnly) { $script:compact = $false }
+    Set-BarLayout
+    Save-Config
+})
 $exitItem.Add_Click({ $form.Close() })
 
 $dragging = $false; $dragOrigin = 0
@@ -345,5 +417,5 @@ foreach($c in @($form,$rowFive.Label,$rowFive.Percent,$rowFive.Reset,$rowSeven.L
 
 $form.Add_FormClosed({ $timer.Stop();$keeper.Stop();Stop-AppServer;Save-Config;try{$script:mutex.ReleaseMutex()}catch{};$script:mutex.Dispose() })
 $handle = $form.Handle; $ex = [CodexBarNative]::GetWindowLong($handle,-20); [CodexBarNative]::SetWindowLong($handle,-20,($ex -bor 0x80 -bor 0x08000000)) | Out-Null
-Set-BarPosition; $form.Add_Shown({ Update-Usage; $timer.Start(); $keeper.Start(); Set-BarPosition; Assert-TopMost })
+Set-BarLayout; $form.Add_Shown({ Update-Usage; $timer.Start(); $keeper.Start(); Set-BarPosition; Assert-TopMost })
 [System.Windows.Forms.Application]::Run($form)

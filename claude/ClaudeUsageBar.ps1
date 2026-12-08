@@ -110,6 +110,8 @@ $script:refreshSeconds = 300
 $script:refreshMarginMinutes = 2
 $script:autoRefresh = $true
 $script:offsetX = 12
+$script:compact = $false
+$script:percentOnly = $false
 $script:dragging = $false
 $script:dragOrigin = 0
 $script:taskbar = [IntPtr]::Zero
@@ -166,6 +168,8 @@ function Save-Config {
         }
         [ordered]@{
             offsetX              = $script:offsetX
+            compact              = $script:compact
+            percentOnly          = $script:percentOnly
             refreshSeconds       = $script:refreshSeconds
             refreshMarginMinutes = $script:refreshMarginMinutes
             autoRefresh          = $script:autoRefresh
@@ -249,7 +253,7 @@ function Invoke-TokenRefresh {
     try {
         $psi = New-Object System.Diagnostics.ProcessStartInfo
         $psi.FileName = $claude.Source
-        $psi.Arguments = '-p "ok" --model claude-haiku-4-5-20251001 --output-format json'
+        $psi.Arguments = '-p "ok" --model haiku --output-format json'
         $psi.UseShellExecute = $false
         $psi.CreateNoWindow = $true
         $psi.RedirectStandardOutput = $true
@@ -391,13 +395,14 @@ function Format-Remaining($Value) {
 }
 
 # ------------------------------------------------------------------- UI
-# The height tracks the taskbar. Column metrics match CodexUsageBar so the
-# two strips sit alike.
+# Metrics from TASKBAR-PLAN.md: a 270x52 strip parked at the bottom-left.
+# 1.5x the original 270 wide; the height still tracks the taskbar.
+# Column metrics match CodexUsageBar so the two strips sit alike.
 $BarWidth = 405
 $MarkX = 8;   $MarkW = 45
 $LabelX = 58; $LabelW = 26
 $GaugeX = 90; $GaugeH = 7
-$PercentW = 48
+$PercentW = 40
 $ResetW = 84
 $RightMargin = 10
 # The gauge takes whatever the fixed columns leave, so changing $BarWidth
@@ -412,6 +417,8 @@ if ($null -ne $saved) {
     if ($null -ne $saved.refreshSeconds) { try { $script:refreshSeconds = [Math]::Max(60, [int]$saved.refreshSeconds) } catch {} }
     if ($null -ne $saved.refreshMarginMinutes) { try { $script:refreshMarginMinutes = [int]$saved.refreshMarginMinutes } catch {} }
     if ($null -ne $saved.autoRefresh) { $script:autoRefresh = [bool]$saved.autoRefresh }
+    if ($null -ne $saved.compact) { $script:compact = [bool]$saved.compact }
+    if ($null -ne $saved.percentOnly) { $script:percentOnly = [bool]$saved.percentOnly }
     $script:cacheFivePercent = $saved.cacheFivePercent
     $script:cacheFiveReset = $saved.cacheFiveReset
     $script:cacheSevenPercent = $saved.cacheSevenPercent
@@ -500,6 +507,8 @@ $rowFive = New-BarRow "5h" $row1Y
 $rowSeven = New-BarRow "7d" $row2Y
 $allRows = @($rowFive, $rowSeven)
 
+# Claude's mark, drawn as a radial burst so the strip is recognisable
+# without spending width on the word CLAUDE.
 function Show-MarkText($Graphics, $Bounds, [string]$Text, $Color) {
     # Shrink the font until the name fits the column at any display scale.
     $flags = [System.Windows.Forms.TextFormatFlags]'HorizontalCenter, VerticalCenter, SingleLine, NoPadding'
@@ -533,6 +542,10 @@ $tooltip.InitialDelay = 300
 $menu = New-Object System.Windows.Forms.ContextMenuStrip
 $refreshItem = $menu.Items.Add("Refresh now")
 $detailsItem = $menu.Items.Add("Details")
+$compactItem = New-Object System.Windows.Forms.ToolStripMenuItem("크기 절반으로 줄이기")
+$menu.Items.Add($compactItem) | Out-Null
+$percentOnlyItem = New-Object System.Windows.Forms.ToolStripMenuItem("바 숨기고 %만 표시")
+$menu.Items.Add($percentOnlyItem) | Out-Null
 $menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator)) | Out-Null
 $exitItem = $menu.Items.Add("Exit")
 $form.ContextMenuStrip = $menu
@@ -545,10 +558,7 @@ function Set-BarPosition {
     if ($null -eq $rect) { return }
     $height = $rect.Bottom - $rect.Top
     $top = $rect.Top + [Math]::Max(0, [int](($height - $form.ClientSize.Height) / 2))
-    # Keep the strip on screen if the saved offset came from a wider display.
-    $maxX = [Math]::Max(0, ($rect.Right - $rect.Left) - $form.Width)
-    $x = [Math]::Min([Math]::Max(0, $script:offsetX), $maxX)
-    $form.Location = New-Object System.Drawing.Point($x, $top)
+    $form.Location = New-Object System.Drawing.Point($script:offsetX, $top)
 }
 
 function Assert-TopMost {
@@ -600,6 +610,33 @@ function Show-Cached {
         Set-BarRow $rowSeven @{ Percent = $script:cacheSevenPercent; Reset = $script:cacheSevenReset }
     }
     return $true
+}
+
+function Set-BarLayout {
+    # Half of 405 can't fit the reset column, so compact drops it; the reset
+    # time stays in the tooltip and Details.
+    # Percent-only drops the gauge too and puts the percentage where it began.
+    $width = $BarWidth
+    $gaugeW = $GaugeW
+    $percentX = $PercentX
+    if ($script:percentOnly) {
+        $percentX = $GaugeX
+        $width = $GaugeX + $PercentW + $RightMargin
+    } elseif ($script:compact) {
+        $width = [int]($BarWidth / 2)
+        $gaugeW = $width - $GaugeX - 6 - $PercentW - $RightMargin
+        $percentX = $GaugeX + $gaugeW + 6
+    }
+    foreach ($row in $allRows) {
+        $row.Track.Width = $gaugeW
+        $row.Track.Visible = -not $script:percentOnly
+        $row.Percent.Left = $percentX
+        $row.Reset.Visible = -not ($script:compact -or $script:percentOnly)
+    }
+    $form.ClientSize = New-Object System.Drawing.Size($width, $BarHeight)
+    $compactItem.Checked = $script:compact
+    $percentOnlyItem.Checked = $script:percentOnly
+    Show-Cached | Out-Null   # re-scale the fills to the new gauge width
 }
 
 function Update-Usage {
@@ -728,9 +765,24 @@ $refreshItem.Add_Click({ Update-Usage -Force })
 $detailsItem.Add_Click({
     $text = $script:lastTip
     if (-not $text) { $text = "No data yet." }
-    [System.Windows.Forms.MessageBox]::Show($text, "Claude Usage Bar $($script:version)") | Out-Null
+    [System.Windows.Forms.MessageBox]::Show($text, "Claude Usage Bar") | Out-Null
 })
 $exitItem.Add_Click({ $form.Close() })
+# The two size modes are exclusive: turning one on turns the other off.
+$compactItem.Add_Click({
+    $script:compact = -not $script:compact
+    if ($script:compact) { $script:percentOnly = $false }
+    Set-BarLayout
+    Set-BarPosition
+    Save-Config
+})
+$percentOnlyItem.Add_Click({
+    $script:percentOnly = -not $script:percentOnly
+    if ($script:percentOnly) { $script:compact = $false }
+    Set-BarLayout
+    Set-BarPosition
+    Save-Config
+})
 
 # Dragging slides the strip sideways along the taskbar.
 $dragDown = {
@@ -781,6 +833,7 @@ $WS_EX_NOACTIVATE = 0x08000000
 $ex = [BarNative]::GetWindowLong($handle, $GWL_EXSTYLE)
 [BarNative]::SetWindowLong($handle, $GWL_EXSTYLE, ($ex -bor $WS_EX_TOOLWINDOW -bor $WS_EX_NOACTIVATE)) | Out-Null
 
+Set-BarLayout
 Set-BarPosition
 [BarNative]::ShowWindow($handle, 8) | Out-Null   # SW_SHOWNOACTIVATE
 Assert-TopMost
