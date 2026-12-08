@@ -29,9 +29,9 @@ Windows 작업표시줄 위에 사용량을 표시하므로 별도 창을 띄우
 
 필요한 막대만 실행할 수 있습니다. 위 이미지는 로컬 아이콘을 사용해 세 막대를 나란히 표시한 예입니다.
 
-## Windows용 v1.3.1 다운로드
+## Windows용 v1.3.2 다운로드
 
-[**Windows 배포 ZIP 다운로드**](https://github.com/kswwdd44/Token-Management-System-TMS/releases/download/v1.3.1/TMS-v1.3.1-Windows.zip) · [릴리스 설명](https://github.com/kswwdd44/Token-Management-System-TMS/releases/tag/v1.3.1)
+[**Windows 배포 ZIP 다운로드**](https://github.com/kswwdd44/Token-Management-System-TMS/releases/download/v1.3.2/TMS-v1.3.2-Windows.zip) · [릴리스 설명](https://github.com/kswwdd44/Token-Management-System-TMS/releases/tag/v1.3.2)
 
 - **로그인 시 자동 실행 설정** — 우클릭 메뉴에서 Windows 로그인 시 실행을 켜고 끌 수 있습니다.
 - **공식 초기화권 화면으로 바로 이동** — 왼쪽 제품명을 클릭하고 확인하면 해당 서비스의 공식 사용량 화면이 열립니다. 초기화권은 공식 화면에서 최종 사용합니다.
